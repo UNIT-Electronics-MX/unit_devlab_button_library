@@ -39,6 +39,40 @@ public:
     bool wasPressed() const { return _state && !_previous; }
     bool wasReleased() const { return !_state && _previous; }
 
+    /* Switch to the button module at another address, on the bus already
+     * started. It does not change the module. */
+    bool connect(uint8_t address);
+
+    /* Writes the addresses of the button modules on the bus into list and
+     * returns how many it found (at most maxCount). */
+    uint8_t findDevices(uint8_t *list, uint8_t maxCount);
+    /* Connects to the module even if its address was changed: tries the current
+     * address first and otherwise searches the bus. Returns false when no
+     * module, or more than one, is found. */
+    bool locate();
+
+    /* I2C address, stored in the module's flash. Changing it or restoring the
+     * factory one restarts the module. Both fail if another device already
+     * answers at the destination address. */
+    bool changeAddress(uint8_t newAddress);
+    bool readAddress(uint8_t &reportedAddress);
+    bool usingStoredAddress(bool &stored);
+    bool resetFactoryAddress();
+    bool restart();
+
+    /* User LED (PB5). Each command returns false on an I2C error or if the
+     * module does not acknowledge it (firmware without LED support). The module
+     * cannot report whether the LED is lit, so there is no state read-back. */
+    bool ledOn();
+    bool ledOff();
+    /* Lights the LED for the stored pulse time and turns it off by itself.
+     * Returns false while a previous pulse is still running. */
+    bool ledPulse();
+    /* Pulse duration in milliseconds: 25 to 1000 in steps of 25 (other values
+     * return false). It is stored in the module's flash. */
+    bool setPulseTime(uint16_t milliseconds);
+    bool readPulseTime(uint16_t &milliseconds);
+
     bool busReady() const { return _busReady; }
     bool isConnected() const { return _verified; }
     uint8_t address() const { return _address; }
@@ -50,6 +84,11 @@ public:
 
 private:
     static constexpr uint8_t CMD_READ_BUTTON = 0x80U;
+    static constexpr uint16_t PULSE_UNIT_MS = 25U;
+    static constexpr uint16_t PULSE_UNITS_MAX = 40U;
+
+    bool verifyAfterRestart();
+    bool sendLedCommand(uint8_t command, uint8_t ackCode);
 
     DevLab_I2C_Orchestrator _bus;
     DevLabDDP::Master _ddp;

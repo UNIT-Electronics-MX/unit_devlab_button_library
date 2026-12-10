@@ -2,9 +2,13 @@
 
 | Example | Purpose |
 |---|---|
+| `button/basic` | Print the button state and raw byte every 200 ms using `DevLabDDP` directly. |
 | `button/readButton` | Print "Pressed" / "Released" whenever the button state changes. |
 | `button/buttonEvents` | Print each press (with a counter) and release edge once, using `update()`. |
-| `i2c/changeAddress` | Scan the bus and change the I2C address of a button module (default `0x30`). |
+| `led/buttonLed` | Light the user LED while the button is held. |
+| `led/userLed` | Turn the user LED on and off, fire a timed pulse and set the pulse time from Serial. |
+| `i2c/findModule` | Find every button module on the bus, blink each LED, and reconnect by itself if the address changes. |
+| `i2c/changeAddress` | Change, restore and search the module address from Serial. |
 
 All examples verify Device ID `0x0110` before sending any command. The button
 state is read with command `0x80`, which returns one byte: bit 0 is S2 (PA2),
@@ -20,4 +24,5 @@ Wiring (`Wire`):
 | Other RP2040 / RP2350 | GPIO12 | GPIO13 |
 
 Connect the master's GND to the module's GND and use Serial at 115200 baud.
-To change the address, open Serial and enter `scan`, then e.g. `change 30 31`.
+To change the address, open Serial and use `scan`, `use <hex>`, `change <hex>`,
+`reset`, `read` or `info`; for example `change 31`.

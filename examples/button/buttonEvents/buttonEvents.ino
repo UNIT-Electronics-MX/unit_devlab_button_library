@@ -13,7 +13,7 @@
 #include <DevLab_Button.h>
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350)
-  #define I2C_BUS Wire1
+  #define I2C_BUS Wire
   #if defined(PIN_WIRE1_SDA) && defined(PIN_WIRE1_SCL) && \
       PIN_WIRE1_SDA == 24U && PIN_WIRE1_SCL == 25U
     // Pulsar connector pins.
