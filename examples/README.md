@@ -9,6 +9,7 @@
 | `led/userLed` | Turn the user LED on and off, fire a timed pulse and set the pulse time from Serial. |
 | `advanced/multiButton` | Several button modules at once, each with its own LED. Gives every new module the next free address. |
 | `digital/rawSignal` | Read the SIGNAL pin of header J2 with a digital input, without I2C (LOW = pressed). |
+| `digital/resetPin` | Reset the module from a digital pin wired to test point TP1 (RST). Type `r` in Serial. |
 | `i2c/findModule` | Find every button module on the bus, blink each LED, and reconnect by itself if the address changes. |
 | `i2c/changeAddress` | Change, restore and search the module address from Serial. |
 
