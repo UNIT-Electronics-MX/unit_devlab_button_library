@@ -16,6 +16,8 @@
  *
  * Compatible with ESP32, RP2040/RP2350, STM32 and AVR.
  *
+ * Works with the default address and also if the module address was changed.
+ *
  * @author Jonathan Mejorado
  * @organization UNIT Electronics MX
  */
@@ -54,12 +56,29 @@
   #define I2C_BUS Wire
   constexpr int SDA_PIN = SDA;
   constexpr int SCL_PIN = SCL;
-  constexpr uint32_t I2C_FREQ = 100000UL;  // 400 kHz falla con el level shifter en UNO
+  constexpr uint32_t I2C_FREQ = 100000UL;  // 400 kHz fails through the level shifter on the UNO
 #else
 #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"
 #endif
 
 DevLab_Button button(I2C_BUS, DevLab_Button::DEFAULT_ADDRESS, I2C_FREQ);
+bool connected = false;
+
+// The module is expected at the default address (0x30). If it was moved to
+// another one, locate() searches the bus for it. Returns false while there is
+// no module.
+bool findButton() {
+  if (connected) return true;
+  if (!button.locate()) {
+    Serial.println("Searching for the button module...");
+    delay(1000U);
+    return false;
+  }
+  connected = true;
+  Serial.print("Button module at 0x");
+  Serial.println(button.address(), HEX);
+  return true;
+}
 
 static void printHelp() {
   Serial.println("Commands: on | off | pulse | time <ms> | read");
@@ -113,23 +132,25 @@ void setup() {
   // Wait 3 s so the Serial monitor can attach before the module status is printed.
   delay(3000U);
 
-  if (!button.beginRecovered(SDA_PIN, SCL_PIN)) {
-    Serial.println("Button module not found; check wiring, power and firmware");
-    return;
-  }
-  button.printInfo(Serial);
+  button.beginRecovered(SDA_PIN, SCL_PIN);
   printHelp();
 }
 
 void loop() {
   static String line;
+  if (!findButton()) return;
+
   while (Serial.available() > 0) {
     const char c = (char)Serial.read();
     if (c == '\n' || c == '\r') {
-      if (button.isConnected()) {
+      if (line.length() > 0) {
+        // Check that the module is still there; if not, search for it again.
+        connected = button.connect(button.address());
+        if (!connected) {
+          Serial.println("Module lost");
+          return;  // keeps the command until the module is found
+        }
         handleCommand(line);
-      } else if (line.length() > 0) {
-        Serial.println("ERROR: button module not verified");
       }
       line = "";
     } else {

@@ -1,77 +1,86 @@
+/**
+ * @file basic.ino
+ * @brief Prints the state of the I2C button module every 200 ms.
+ *
+ * Works with the default address and also if the module address was changed.
+ *
+ * @author Jonathan Mejorado
+ * @organization UNIT Electronics MX
+ */
+
 #include <Arduino.h>
 #include <Wire.h>
-#include <DevLabDDP.h>
+#include <DevLab_Button.h>
 
-#if defined(ARDUINO_ARCH_RP2040)
-/* Both pin pairs below use I2C0, exposed as Wire by these variants. */
-#define I2C_BUS Wire
-#if defined(PIN_WIRE1_SDA) && defined(PIN_WIRE1_SCL) && \
-    PIN_WIRE1_SDA == 24U && PIN_WIRE1_SCL == 25U
-/* Pulsar connector pins. Core 3.1.0 incorrectly assigns them to Wire1. */
-constexpr uint8_t I2C_SDA = 24U, I2C_SCL = 25U;
-#else
-/* Generic RP2040/RP2350 wiring. */
-constexpr uint8_t I2C_SDA = 12U, I2C_SCL = 13U;
-#endif
-constexpr uint32_t I2C_CLOCK_HZ = 100000U;
+#if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350)
+  #define I2C_BUS Wire
+  #if defined(PIN_WIRE1_SDA) && defined(PIN_WIRE1_SCL) && \
+      PIN_WIRE1_SDA == 24U && PIN_WIRE1_SCL == 25U
+    // Pulsar connector pins.
+    constexpr int SDA_PIN = 24;
+    constexpr int SCL_PIN = 25;
+  #else
+    // Generic RP2040/RP2350 wiring.
+    constexpr int SDA_PIN = 12;
+    constexpr int SCL_PIN = 13;
+  #endif
+  constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_ESP32)
-#define I2C_BUS Wire
-constexpr uint8_t I2C_SDA = 6U, I2C_SCL = 7U;
-constexpr uint32_t I2C_CLOCK_HZ = 400000U;
+  #define I2C_BUS Wire
+  constexpr int SDA_PIN = 6;
+  constexpr int SCL_PIN = 7;
+  constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_STM32)
-/* STM32duino: default I2C pins of the selected board. */
-#define I2C_BUS Wire
-constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
-constexpr uint32_t I2C_CLOCK_HZ = 400000U;
+  // STM32duino: default I2C pins of the selected board.
+  #define I2C_BUS Wire
+  constexpr int SDA_PIN = SDA;
+  constexpr int SCL_PIN = SCL;
+  constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_AVR)
-/* AVR has fixed I2C pins (Uno/Nano: A4/A5). 100 kHz: 400 kHz fails through
- * the level shifter on the UNO. */
-#define I2C_BUS Wire
-constexpr uint8_t I2C_SDA = SDA, I2C_SCL = SCL;
-constexpr uint32_t I2C_CLOCK_HZ = 100000U;
+  // AVR has fixed I2C pins (Uno/Nano: A4/A5, Mega: 20/21, Leonardo: 2/3);
+  // SDA/SCL come from the board variant and begin() ignores the pin numbers.
+  #define I2C_BUS Wire
+  constexpr int SDA_PIN = SDA;
+  constexpr int SCL_PIN = SCL;
+  constexpr uint32_t I2C_FREQ = 100000UL;  // 400 kHz fails through the level shifter on the UNO
 #else
 #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"
 #endif
 
-constexpr uint8_t BUTTON_ADDRESS = 0x30U;
-constexpr uint16_t BUTTON_DEVICE_ID = DevLabDDP::DEVICE_BUTTON;
-constexpr uint8_t BUTTON_MASK = 0x01U;
-constexpr uint16_t RESPONSE_DELAY_MS = 2U;
-constexpr uint32_t PRINT_INTERVAL_MS = 200U;
+DevLab_Button button(I2C_BUS, DevLab_Button::DEFAULT_ADDRESS, I2C_FREQ);
+bool connected = false;
 
-DevLab_I2C_Orchestrator orchestrator(I2C_BUS, I2C_CLOCK_HZ);
-DevLabDDP::Master master(orchestrator, BUTTON_DEVICE_ID);
+// The module is expected at the default address (0x30). If it was moved to
+// another one, locate() searches the bus for it. Returns false while there is
+// no module.
+bool findButton() {
+  if (connected) return true;
+  if (!button.locate()) {
+    Serial.println("Searching for the button module...");
+    delay(1000U);
+    return false;
+  }
+  connected = true;
+  Serial.print("Button module at 0x");
+  Serial.println(button.address(), HEX);
+  return true;
+}
 
 void setup() {
   Serial.begin(115200);
-  delay(1000);
-
-  if (!orchestrator.begin(I2C_SDA, I2C_SCL)) {
-    Serial.println("I2C initialization failed; check pins and wiring");
-  }
-
-  // Wait until the module answers with the expected device ID.
-  DevLabDDP::DeviceInfo info;
-  while (!master.matchesExpectedDevice(BUTTON_ADDRESS, &info)) {
-    Serial.println("Waiting for the button module at 0x30 (ID 0x0110)...");
-    delay(2000);
-  }
-  DevLabDDP::printDeviceInfo(Serial, BUTTON_ADDRESS, info, BUTTON_DEVICE_ID);
+  delay(500);
+  button.beginRecovered(SDA_PIN, SCL_PIN);
 }
 
 void loop() {
-  int raw = master.readButtons(BUTTON_ADDRESS, RESPONSE_DELAY_MS);
+  if (!findButton()) return;
 
-  if (raw < 0) {
-    Serial.println("Read error");
-  } else {
-    bool pressed = (raw & BUTTON_MASK) != 0;
-    Serial.print("Button: ");
-    Serial.print(pressed ? "PRESSED " : "RELEASED");
-    Serial.print("  (raw = 0x");
-    Serial.print(raw, HEX);
-    Serial.println(")");
+  bool pressed = false;
+  if (!button.readPressed(pressed)) {
+    Serial.println("Module lost");
+    connected = false;
+    return;
   }
-
-  delay(PRINT_INTERVAL_MS);
+  Serial.println(pressed ? "Button: PRESSED" : "Button: RELEASED");
+  delay(200U);
 }

@@ -2,13 +2,20 @@
 
 | Example | Purpose |
 |---|---|
-| `button/basic` | Print the button state and raw byte every 200 ms using `DevLabDDP` directly. |
+| `button/basic` | Print the button state every 200 ms. |
 | `button/readButton` | Print "Pressed" / "Released" whenever the button state changes. |
 | `button/buttonEvents` | Print each press (with a counter) and release edge once, using `update()`. |
 | `led/buttonLed` | Light the user LED while the button is held. |
 | `led/userLed` | Turn the user LED on and off, fire a timed pulse and set the pulse time from Serial. |
+| `advanced/multiButton` | Several button modules at once, each with its own LED. Gives every new module the next free address. |
+| `digital/rawSignal` | Read the SIGNAL pin of header J2 with a digital input, without I2C (LOW = pressed). |
 | `i2c/findModule` | Find every button module on the bus, blink each LED, and reconnect by itself if the address changes. |
 | `i2c/changeAddress` | Change, restore and search the module address from Serial. |
+
+You do not need to know the module address: the examples use the default one
+(`0x30`) and, if it was changed, search the bus for the module. They also
+reconnect if it is unplugged. With several button modules and none at `0x30`,
+pick one in the code: `DevLab_Button button(Wire, 0x35);`.
 
 All examples verify Device ID `0x0110` before sending any command. The button
 state is read with command `0x80`, which returns one byte: bit 0 is S2 (PA2),
