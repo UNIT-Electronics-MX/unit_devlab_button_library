@@ -7,7 +7,7 @@
  * It also works with a single module.
  *
  * Addresses are assigned automatically. Every new module comes at 0x30, so the
- * sketch moves it to the next free address (0x31, 0x32, ...) and leaves 0x30
+ * sketch moves it to the next free address (0x40, 0x41, ...) and leaves 0x30
  * free for the following one. Connect new modules ONE AT A TIME and wait for
  * the "New module" message: two modules at 0x30 cannot be told apart.
  *
@@ -15,10 +15,10 @@
  *
  * Serial commands (115200 baud):
  *   scan           search the bus again
- *   change 31 35   move the module at 0x31 to 0x35
+ *   change 40 45   move the module at 0x40 to 0x45
  *   auto off       stop assigning addresses ("auto on" resumes)
  *
- * To put a module back at 0x30: "auto off", then "change 31 30".
+ * To put a module back at 0x30: "auto off", then "change 40 30".
  *
  * @author Jonathan Mejorado
  * @organization UNIT Electronics MX
@@ -35,22 +35,26 @@
     // Pulsar connector pins.
     constexpr int SDA_PIN = 24;
     constexpr int SCL_PIN = 25;
+    constexpr int RST_PIN = 16;  // D3 on the Pulsar
   #else
     // Generic RP2040/RP2350 wiring.
     constexpr int SDA_PIN = 12;
     constexpr int SCL_PIN = 13;
+    constexpr int RST_PIN = 16;
   #endif
   constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_ESP32)
   #define I2C_BUS Wire
   constexpr int SDA_PIN = 6;
   constexpr int SCL_PIN = 7;
+  constexpr int RST_PIN = 4;
   constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_STM32)
   // STM32duino: default I2C pins of the selected board.
   #define I2C_BUS Wire
   constexpr int SDA_PIN = SDA;
   constexpr int SCL_PIN = SCL;
+  constexpr int RST_PIN = PB0;
   constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_AVR)
   // AVR has fixed I2C pins (Uno/Nano: A4/A5, Mega: 20/21, Leonardo: 2/3);
@@ -58,13 +62,14 @@
   #define I2C_BUS Wire
   constexpr int SDA_PIN = SDA;
   constexpr int SCL_PIN = SCL;
+  constexpr int RST_PIN = 3;
   constexpr uint32_t I2C_FREQ = 100000UL;  // 400 kHz fails through the level shifter on the UNO
 #else
 #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"
 #endif
 
 constexpr uint8_t MAX_BUTTONS = 8U;
-constexpr uint8_t FIRST_ASSIGNED_ADDRESS = 0x31U;
+constexpr uint8_t FIRST_ASSIGNED_ADDRESS = 0x40U;
 constexpr uint32_t NEW_MODULE_CHECK_MS = 1000U;
 
 // One object per module, all on the same bus.
@@ -101,7 +106,7 @@ void scanButtons() {
   Serial.println();
 }
 
-// First address, from 0x31 up, where no device answers. Returns 0 if none.
+// First address, from 0x40 up, where no device answers. Returns 0 if none.
 uint8_t nextFreeAddress() {
   for (uint8_t address = FIRST_ASSIGNED_ADDRESS; address <= 0x77U; ++address) {
     if (!buttons[0].bus().ping(address)) return address;
@@ -180,6 +185,8 @@ void readCommands() {
 }
 
 void setup() {
+  // RST wire to the module (optional). Release it: an unconfigured pin can hold the module in reset.
+  pinMode(RST_PIN, INPUT);
   Serial.begin(115200);
   // Wait 3 s so the Serial monitor can attach.
   delay(3000U);

@@ -6,8 +6,8 @@
  *
  *   RST_PIN  ->  test point TP1 (RST) of the module
  *
- *   Pulsar RP2350A: GPIO13    Other RP2040/RP2350: GPIO26
- *   ESP32: GPIO4              STM32: PB0              AVR: D2
+ *   Pulsar RP2350A: D3 (GPIO16)   Other RP2040/RP2350: GPIO16
+ *   ESP32: GPIO4                  STM32: PB0              AVR: D3
  *
  * Type "r" in Serial (115200 baud). The sketch turns the module LED on, holds
  * RST low, checks that the module stops answering, releases it and waits for
@@ -32,12 +32,12 @@
     // Pulsar connector pins.
     constexpr int SDA_PIN = 24;
     constexpr int SCL_PIN = 25;
-    constexpr int RST_PIN = 13;
+    constexpr int RST_PIN = 16;  // D3 on the Pulsar
   #else
     // Generic RP2040/RP2350 wiring.
     constexpr int SDA_PIN = 12;
     constexpr int SCL_PIN = 13;
-    constexpr int RST_PIN = 26;
+    constexpr int RST_PIN = 16;
   #endif
   constexpr uint32_t I2C_FREQ = 400000UL;
 #elif defined(ARDUINO_ARCH_ESP32)
@@ -59,7 +59,7 @@
   #define I2C_BUS Wire
   constexpr int SDA_PIN = SDA;
   constexpr int SCL_PIN = SCL;
-  constexpr int RST_PIN = 2;
+  constexpr int RST_PIN = 3;
   constexpr uint32_t I2C_FREQ = 100000UL;  // 400 kHz fails through the level shifter on the UNO
 #else
 #error "Use an ESP32, RP2040, RP2350, STM32, or AVR master"

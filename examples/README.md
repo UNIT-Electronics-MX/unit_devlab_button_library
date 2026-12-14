@@ -34,3 +34,19 @@ Wiring (`Wire`):
 Connect the master's GND to the module's GND and use Serial at 115200 baud.
 To change the address, open Serial and use `scan`, `use <hex>`, `change <hex>`,
 `reset`, `read` or `info`; for example `change 31`.
+
+## Standard examples
+
+Every DevLab library has these five (see `ARDUINO_LIBRARY_STANDARD.md`):
+
+| Example | Purpose |
+|---|---|
+| `button/basic` | The shortest useful read or action, with a connection check. |
+| `i2c/findModule` | Find the module at any address and reconnect if it is unplugged. |
+| `i2c/changeAddress` | Serial commands `scan`, `use <hex>`, `change <hex>`, `reset`, `read`, `info`. |
+| `digital/resetPin` | Reset the module from a board pin wired to its RST pin (active LOW). Type `r` in Serial. |
+| `advanced/multiButton` | Several modules at once; every new module gets the next free address from `0x40`. |
+
+Every example sets `RST_PIN` as `INPUT` in `setup()`, so the RST wire can stay
+connected: Pulsar RP2350A D3 (GPIO16), other RP2040/RP2350 GPIO16, ESP32 GPIO4,
+STM32 PB0, AVR D3.
